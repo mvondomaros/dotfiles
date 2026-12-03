@@ -1,0 +1,13 @@
+# Locked environment for the Zotero MCP server (PyPI only). dots installs it
+# from a copy under ~/.local/share/dotfiles/zotero-mcp; bump deliberately with
+# `pixi update --manifest-path dotfiles/zotero-mcp/pixi.toml` and commit the lock.
+[workspace]
+name = "dotfiles-zotero-mcp"
+channels = ["conda-forge"]
+platforms = ["osx-arm64", "linux-64", "linux-aarch64"]
+
+[dependencies]
+python = "3.12.*"
+
+[pypi-dependencies]
+zotero-mcp-server = "==0.17.5"

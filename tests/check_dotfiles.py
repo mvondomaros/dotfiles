@@ -63,7 +63,7 @@ class DotfilesTests(unittest.TestCase):
     def updater_helpers(self, real_installer=False):
         self.update_log = self.root / 'update.log'
         self.env['DOTFILES_UPDATE_LOG'] = str(self.update_log)
-        for name in ['install-tools', 'install-dotfiles', 'setup-shell', 'setup-editor', 'setup-vscode', 'update-packages']:
+        for name in ['install-tools', 'install-dotfiles', 'setup-shell', 'setup-editor', 'setup-vscode', 'setup-zotero', 'update-packages']:
             if name == 'install-dotfiles' and real_installer:
                 continue
             helper = self.repo / 'tools' / name
@@ -122,7 +122,7 @@ class DotfilesTests(unittest.TestCase):
         self.assertIn('1 incoming commit', result.stdout)
         self.assertEqual(self.update_log.read_text().splitlines(), [
             'install-tools --check', 'install-tools --editor --check', 'install-tools --agents --check',
-            'setup-vscode --check', 'update-packages --check'])
+            'setup-vscode --check', 'setup-zotero --check', 'update-packages --check'])
         self.update_log.unlink()
         self.assertTrue(git_dir.is_symlink())
         self.assertEqual(self.run_command([GIT, '-C', str(self.repo), 'rev-parse', 'HEAD']).stdout.strip(), original)
@@ -131,7 +131,7 @@ class DotfilesTests(unittest.TestCase):
         self.assertEqual(self.update_log.read_text().splitlines(), [
             'new-updater', 'install-tools --update', 'install-tools --editor --update',
             'install-tools --agents --update', 'setup-shell ', 'setup-editor --parsers --spell',
-            'setup-vscode --update --backup', 'update-packages '])
+            'setup-vscode --update --backup', 'setup-zotero --update', 'update-packages '])
         self.assertFalse(git_dir.is_symlink())
         self.assertTrue((git_dir / 'config').is_symlink())
         self.assertEqual(self.run_command([GIT, 'config', '--file', str(git_dir / 'config'),
@@ -510,6 +510,32 @@ esac''')
         self.assertRegex(shared, r'(?m)^\s*ForwardAgent no$')
         self.assertNotRegex(shared, r'(?m)^\s*ForwardAgent yes')
 
+    def test_zotero_setup_installs_lock_links_commands_and_registers_once(self):
+        claude_log = self.root / 'claude.log'
+        self.mock('claude', 'printf "%s\\n" "$*" >> ' + shlex.quote(str(claude_log)) + '\n'
+                  'case "$2" in get) grep -q "^mcp add" ' + shlex.quote(str(claude_log)) + ' ;; esac')
+        self.mock('pixi', 'dir=$(dirname "$4")/.pixi/envs/default/bin; mkdir -p "$dir"\n'
+                  'for c in zotero-mcp zotero-cli; do printf "#!/bin/sh\\n" > "$dir/$c"; chmod +x "$dir/$c"; done')
+        setup = str(self.repo / 'tools/setup-zotero')
+        self.assertIn('outdated: zotero-mcp environment', self.run_command([setup, '--check'], code=1).stderr)
+        self.assertFalse((self.home / '.local/bin/zotero-mcp').exists())
+        self.run_command([setup])
+        env = self.home / '.local/share/dotfiles/zotero-mcp'
+        self.assertEqual((env / 'pixi.lock').read_bytes(), (self.repo / 'dotfiles/zotero-mcp/pixi.lock').read_bytes())
+        for command in ['zotero-mcp', 'zotero-cli']:
+            self.assertEqual(os.readlink(self.home / '.local/bin' / command), str(env / '.pixi/envs/default/bin' / command))
+        result = self.run_command([setup, '--update'])
+        self.assertIn('reuse: zotero-mcp environment', result.stdout)
+        self.assertIn('already registered', result.stdout)
+        self.run_command([setup, '--check'])
+        adds = [line for line in claude_log.read_text().splitlines() if line.startswith('mcp add')]
+        self.assertEqual(adds, ['mcp add --scope user zotero --env ZOTERO_LOCAL=true -- ' + str(self.home / '.local/bin/zotero-mcp')])
+
+    def test_server_role_skips_zotero_setup(self):
+        self.install('--role', 'server')
+        self.run_command([str(self.repo / 'tools/setup-zotero')])
+        self.assertFalse((self.home / '.local/share/dotfiles/zotero-mcp').exists())
+
     def test_server_role_skips_vscode_configuration_and_updates(self):
         self.install('--role', 'server')
         self.assertFalse((self.home / '.config/Code').exists())
@@ -518,6 +544,7 @@ esac''')
         self.updater_helpers()
         self.dots('update', '--no-pull', 'all')
         self.assertNotIn('setup-vscode', self.update_log.read_text())
+        self.assertNotIn('setup-zotero', self.update_log.read_text())
 
     @unittest.skipUnless(GIT, 'Git unavailable')
     def test_private_git_include_with_external_checkout(self):

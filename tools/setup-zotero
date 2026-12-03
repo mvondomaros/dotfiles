@@ -1,0 +1,82 @@
+#!/bin/sh
+# Explicit workstation setup for the Zotero MCP server and its Claude Code entry.
+# Installs the locked Pixi environment from dotfiles/zotero-mcp; never touches
+# Zotero itself, its database, or zotero-mcp's own config (~/.config/zotero-mcp).
+set -eu
+repo_dir=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
+check=false
+for option in "$@"; do
+    case $option in
+        --check) check=true ;;
+        --update) ;;  # The lockfile decides the version; install and update agree.
+        --help)
+            printf 'Usage: setup-zotero [--check] [--update]\n\nInstall the locked zotero-mcp environment, link zotero-mcp and zotero-cli\ninto ~/.local/bin, and register a user-scope "zotero" MCP server in Claude Code\n(local Zotero API). An existing Claude entry is preserved.\n--check reports what is missing or out of date without changing anything.\n'
+            exit 0 ;;
+        *) printf 'Unknown option: %s\n' "$option" >&2; exit 2 ;;
+    esac
+done
+# shellcheck source=tools/role.sh
+. "$repo_dir/tools/role.sh"
+role=$(dotfiles_read_role)
+if [ "$role" = server ]; then
+    printf 'Zotero MCP setup is skipped for the server role.\n'
+    exit 0
+fi
+for dir in "$HOME/.local/bin" "$HOME/.pixi/bin" /opt/homebrew/bin /usr/local/bin; do
+    case :$PATH: in *:"$dir":*) ;; *) [ ! -d "$dir" ] || PATH="$PATH:$dir" ;; esac
+done
+export PATH
+
+source_dir=$repo_dir/dotfiles/zotero-mcp
+env_dir=${XDG_DATA_HOME:-$HOME/.local/share}/dotfiles/zotero-mcp
+bin_dir=$HOME/.local/bin
+env_bin=$env_dir/.pixi/envs/default/bin
+problems=false
+problem() { printf '%s\n' "$1" >&2; problems=true; }
+
+# Environment: current when the installed copy of the lock matches the repository.
+if [ -x "$env_bin/zotero-mcp" ] && cmp -s "$source_dir/pixi.lock" "$env_dir/pixi.lock"; then
+    printf 'reuse: zotero-mcp environment\n'
+elif [ "$check" = true ]; then
+    problem 'outdated: zotero-mcp environment (run dots install zotero)'
+elif ! command -v pixi >/dev/null 2>&1; then
+    problem 'missing tool: pixi (run dots install tools)'
+else
+    mkdir -p "$env_dir"
+    cp "$source_dir/pixi.toml" "$source_dir/pixi.lock" "$env_dir/"
+    pixi install --frozen --manifest-path "$env_dir/pixi.toml"
+    "$env_bin/zotero-mcp" version >/dev/null 2>&1 || "$env_bin/zotero-mcp" --help >/dev/null 2>&1 || {
+        problem 'zotero-mcp does not run from the new environment'
+    }
+    printf 'installed: zotero-mcp environment\n'
+fi
+
+# Command links, for zotero-mcp setup/authorize-local and zotero-cli.
+for command in zotero-mcp zotero-cli; do
+    link=$bin_dir/$command
+    if [ -L "$link" ] && [ "$(readlink -- "$link")" = "$env_bin/$command" ]; then
+        printf 'link: %s\n' "$command"
+    elif [ -e "$link" ] || [ -L "$link" ]; then
+        problem "skip: $link exists and is not managed by dots; remove it to use the locked environment"
+    elif [ "$check" = true ]; then
+        problem "missing link: $link"
+    else
+        mkdir -p "$bin_dir"
+        ln -s "$env_bin/$command" "$link"
+        printf 'linked: %s\n' "$command"
+    fi
+done
+
+# Claude Code: a user-scope server using the local API of the running Zotero.
+if ! command -v claude >/dev/null 2>&1; then
+    printf 'claude: not installed; skipping MCP registration (dots install agents)\n'
+elif claude mcp get zotero >/dev/null 2>&1; then
+    printf 'claude: zotero MCP server already registered (kept as is)\n'
+elif [ "$check" = true ]; then
+    problem 'missing: Claude Code zotero MCP server (run dots install zotero)'
+else
+    claude mcp add --scope user zotero --env ZOTERO_LOCAL=true -- "$bin_dir/zotero-mcp"
+    printf 'claude: registered zotero MCP server\n'
+fi
+
+[ "$problems" = false ]

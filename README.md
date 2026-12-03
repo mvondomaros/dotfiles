@@ -497,6 +497,37 @@ missing. If a remote host does not recognize `xterm-kitty`, connect with
 `kitten ssh server` to install Kitty's terminfo automatically; a local replacement
 for `top` does not change the remote terminal database.
 
+### Zotero and Claude Code
+
+Zotero itself is a cask in `brew/workstation.Brewfile`. The `zotero` target adds
+[zotero-mcp](https://github.com/54yyyu/zotero-mcp) so Claude Code can search,
+read, and annotate the library:
+
+```sh
+dots install zotero
+dots outdated zotero   # offline: environment, links, Claude registration
+```
+
+zotero-mcp is published only on PyPI, so it comes from a locked Pixi workspace
+in `dotfiles/zotero-mcp/` rather than uv or pipx. Setup copies that manifest and
+lock to `$XDG_DATA_HOME/dotfiles/zotero-mcp/`, installs it with
+`pixi install --frozen`, and links `zotero-mcp` and `zotero-cli` into
+`~/.local/bin`. It then registers a user-scope `zotero` server in Claude Code
+using the local API (`ZOTERO_LOCAL=true`). An existing `zotero` entry is kept, so
+switching to web-API credentials by hand is safe. The base package is
+installed without the heavy `[semantic]` extra (chromadb, PyTorch). The server
+role skips the target.
+
+Change the version deliberately by editing the pin in `pixi.toml`, then run
+`pixi update --manifest-path dotfiles/zotero-mcp/pixi.toml` and commit the lock.
+`dots update zotero` installs whatever the checked-out lock says.
+
+Once per machine, in Zotero 7+, enable **Settings → Advanced → Allow other
+applications on this computer to communicate with Zotero**. Zotero has to be
+running for reads. Writes (notes, tags, annotations) on Zotero 10+ also need
+`zotero-mcp authorize-local`, which stores a key in
+`~/.config/zotero-mcp/config.json`. That file is git-ignored machine state.
+
 ## Colors
 
 Ayu Light is the shared default. Kitty, Fish, Starship, Lazygit, Atuin, btop, Eza,
@@ -609,10 +640,11 @@ dots targets default     # back to the role default
 | `editor` | Neovim tools, pinned plugins, parsers, spelling |
 | `agents` | Codex CLI and Claude Code |
 | `vscode` | declared VS Code extensions and settings (workstations) |
+| `zotero` | locked zotero-mcp server and its Claude Code entry (workstations) |
 | `packages` | every package of the user-level package managers found |
 | `appstore` | Mac App Store apps (sudo) |
 | `os` | OS updates (sudo, never restarts) |
-| `all` | `tools editor agents vscode packages` |
+| `all` | `tools editor agents vscode zotero packages` |
 
 Tool names such as `rg` or `claude` select single tools. When no targets are
 named, `update`, `outdated`, and `install` use the machine's defaults from the

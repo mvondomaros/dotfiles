@@ -1,6 +1,6 @@
 # Completions for dots, the single entry point of this checkout.
 _dots_complete() {
-    local targets='tools editor agents vscode packages appstore os all'
+    local targets='tools editor agents vscode zotero packages appstore os all'
     local tools='pixi lazygit rg fd atuin btop eza nvim starship ruff ty rsync shfmt shellcheck stylua tinymist typst tree-sitter websocat codex claude bash-language-server fish-lsp'
     local words
     if [ "$COMP_CWORD" -eq 1 ]; then

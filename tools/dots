@@ -12,7 +12,7 @@ repo_dir=$(CDPATH='' cd -- "$(dirname -- "$self")/.." && pwd)
 tools_dir=$repo_dir/tools
 local_dir=${XDG_CONFIG_HOME:-$HOME/.config}/dotfiles/local
 targets_file=$local_dir/targets
-all_targets='tools editor agents vscode packages'
+all_targets='tools editor agents vscode zotero packages'
 known_targets="$all_targets appstore os"
 # Keep in sync with the tool names install-tools accepts.
 known_tools='pixi lazygit rg fd atuin btop eza nvim starship ruff ty rsync shfmt shellcheck stylua tinymist typst tree-sitter websocat codex claude bash-language-server fish-lsp'
@@ -39,6 +39,7 @@ Targets:
   editor    Neovim tools, pinned plugins, parsers, spelling
   agents    Codex CLI and Claude Code
   vscode    declared VS Code extensions and settings (workstations)
+  zotero    locked zotero-mcp server, registered in Claude Code (workstations)
   packages  every package of the user-level package managers found
             (Homebrew, Pixi globals, npm, uv, pipx, rustup, cargo, fisher)
   appstore  Mac App Store apps (sudo)
@@ -243,6 +244,14 @@ run_targets() {
             case $mode in update) set -- --update ;; install) set -- ;; outdated) set -- --check ;; esac
             # shellcheck disable=SC2046
             step vscode "$tools_dir/setup-vscode" "$@" $(backup_flag)
+        fi
+    fi
+    if has_target zotero; then
+        if [ "$machine_role" != workstation ]; then
+            say 'zotero: skipped for the server role.'
+        else
+            case $mode in update) set -- --update ;; install) set -- ;; outdated) set -- --check ;; esac
+            step zotero "$tools_dir/setup-zotero" "$@"
         fi
     fi
     if any_package_target; then
