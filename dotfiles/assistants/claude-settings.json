@@ -1,0 +1,11 @@
+{
+  "model": "opus",
+  "theme": "custom:ayu-light",
+  "autoMode": {
+    "allow": [
+      "$defaults",
+      "Bash(pixi install:*)",
+      "Bash(pixi run:*)"
+    ]
+  }
+}

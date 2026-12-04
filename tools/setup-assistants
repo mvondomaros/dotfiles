@@ -1,7 +1,12 @@
 #!/usr/bin/env python3
-"""Explicit workstation-only theme setup; preserve other native agent settings.
+"""Apply tracked agent themes and shared Claude Code settings; keep the rest.
 
-Requires Python 3.11+ for TOML validation. Does not install or authenticate agents.
+Claude settings merge in layer order: dotfiles/assistants, the selected host
+layer, then the private dotfiles/local layer. Objects merge recursively, lists
+gain missing entries, and other values are replaced. Keys that no layer names
+stay as Claude wrote them. Python 3.6+ is enough for Claude; the Codex theme
+needs Python 3.11+ (tomllib) and is skipped with a message on older versions.
+Does not install or authenticate agents.
 """
 from copy import deepcopy
 from datetime import datetime
@@ -10,14 +15,52 @@ import os
 from pathlib import Path
 import re
 import shutil
+import sys
 import tempfile
-import tomllib
 
 REPO = Path(__file__).resolve().parents[1]
 CODEX_THEME = 'dotfiles-ayu-light'
 
 
+def merge(base, layer):
+    for key, value in layer.items():
+        current = base.get(key)
+        if isinstance(value, dict) and isinstance(current, dict):
+            merge(current, value)
+        elif isinstance(value, list) and isinstance(current, list):
+            current.extend(deepcopy(item) for item in value if item not in current)
+        else:
+            base[key] = deepcopy(value)
+    return base
+
+
+def selected_host(config_home):
+    host = os.environ.get('DOTFILES_HOST', '')
+    selector = config_home/'dotfiles/local/host'
+    if not host and selector.is_file():
+        lines = selector.read_text().splitlines()
+        host = lines[0].strip() if lines else ''
+    return host if re.fullmatch(r'[A-Za-z0-9_-]+', host) else 'default'
+
+
+def claude_layers():
+    config_home = Path(os.environ.get('XDG_CONFIG_HOME') or str(Path.home()/'.config'))
+    paths = [REPO/'dotfiles/assistants/claude-settings.json',
+             REPO/'dotfiles/hosts'/selected_host(config_home)/'claude-settings.json',
+             config_home/'dotfiles/local/claude-settings.json']
+    layers = []
+    for path in paths:
+        if not path.is_file():
+            continue
+        layer = json.loads(path.read_text())
+        if not isinstance(layer, dict):
+            raise ValueError('{} must contain a JSON object'.format(path))
+        layers.append((path, layer))
+    return layers
+
+
 def codex_config(text):
+    import tomllib
     before = tomllib.loads(text)
     expected = deepcopy(before)
     expected.setdefault('tui', {})['theme'] = CODEX_THEME
@@ -57,7 +100,9 @@ def main():
     state = Path(os.environ.get('XDG_STATE_HOME', str(Path.home()/'.local/state')))
     backup = state/'dotfiles/backups'/('assistants-' + datetime.now().strftime('%Y%m%d-%H%M%S-%f'))
     changes = []
-    if shutil.which('codex'):
+    if shutil.which('codex') and sys.version_info < (3, 11):
+        print('skip: codex theme needs Python 3.11+ (tomllib)')
+    elif shutil.which('codex'):
         home = Path(os.environ.get('CODEX_HOME', str(Path.home()/'.codex')))
         config = home/'config.toml'
         text = config.read_text() if config.exists() else ''
@@ -67,7 +112,9 @@ def main():
         home = Path(os.environ.get('CLAUDE_CONFIG_DIR', str(Path.home()/'.claude')))
         config = home/'settings.json'
         settings = json.loads(config.read_text()) if config.exists() else {}
-        settings['theme'] = 'custom:ayu-light'
+        for path, layer in claude_layers():
+            merge(settings, layer)
+            print('settings: ' + str(path))
         changes.append(('claude-config', config, (json.dumps(settings, indent=2, ensure_ascii=False)+'\n').encode()))
         changes.append(('claude-theme', home/'themes/ayu-light.json', (REPO/'dotfiles/assistants/ayu-light.json').read_bytes()))
     # Validate every input before writing any of the native files.

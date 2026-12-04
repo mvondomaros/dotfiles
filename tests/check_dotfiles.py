@@ -63,7 +63,7 @@ class DotfilesTests(unittest.TestCase):
     def updater_helpers(self, real_installer=False):
         self.update_log = self.root / 'update.log'
         self.env['DOTFILES_UPDATE_LOG'] = str(self.update_log)
-        for name in ['install-tools', 'install-dotfiles', 'setup-shell', 'setup-editor', 'setup-vscode', 'setup-zotero', 'update-packages']:
+        for name in ['install-tools', 'install-dotfiles', 'setup-assistants', 'setup-shell', 'setup-editor', 'setup-vscode', 'setup-zotero', 'update-packages']:
             if name == 'install-dotfiles' and real_installer:
                 continue
             helper = self.repo / 'tools' / name
@@ -72,6 +72,8 @@ class DotfilesTests(unittest.TestCase):
         self.mock('git', 'exec ' + shlex.quote(GIT) + ' "$@"')
         # dots appends /opt/homebrew/bin; never reach a real Pixi from the tests.
         self.mock('pixi', 'exit 1')
+        # An installed agent selects the assistants step, whatever the test host has.
+        self.mock('claude', 'exit 0')
 
     def updater_git_fixture(self):
         origin = self.root / 'upstream.git'
@@ -130,7 +132,7 @@ class DotfilesTests(unittest.TestCase):
         self.assertEqual(self.run_command([GIT, '-C', str(self.repo), 'rev-parse', 'HEAD']).stdout.strip(), released)
         self.assertEqual(self.update_log.read_text().splitlines(), [
             'new-updater', 'install-tools --update', 'install-tools --editor --update',
-            'install-tools --agents --update', 'setup-shell ', 'setup-editor --parsers --spell',
+            'install-tools --agents --update', 'setup-assistants ', 'setup-shell ', 'setup-editor --parsers --spell',
             'setup-vscode --update --backup', 'setup-zotero --update', 'update-packages '])
         self.assertFalse(git_dir.is_symlink())
         self.assertTrue((git_dir / 'config').is_symlink())
@@ -214,11 +216,11 @@ exec ''' + shlex.quote(GIT) + ''' "$@"''')
         log = lambda: self.update_log.read_text().splitlines()
         self.dots('update', '--no-pull', 'editor', '--backup')
         self.assertEqual(log(), [
-            'install-tools --update nvim', 'install-tools --editor --update', 'install-dotfiles --backup',
+            'install-tools --update nvim', 'install-tools --editor --update', 'install-dotfiles --backup', 'setup-assistants ',
             'setup-editor --parsers --spell'])
         self.update_log.unlink()
         self.dots('update', '--no-pull', 'rg', 'fd')
-        self.assertEqual(log(), ['install-tools --update rg fd', 'install-dotfiles '])
+        self.assertEqual(log(), ['install-tools --update rg fd', 'install-dotfiles ', 'setup-assistants '])
         self.update_log.unlink()
         # Without targets, the role default applies; workstations get all.
         self.dots('update', '--no-pull')
@@ -229,18 +231,18 @@ exec ''' + shlex.quote(GIT) + ''' "$@"''')
         self.dots('targets', 'tools', 'packages', 'os')
         self.assertIn('Targets: tools packages os\n', self.dots('status').stdout)
         self.dots('update', '--no-pull')
-        self.assertEqual(log(), ['install-tools --update', 'install-dotfiles ', 'setup-shell ',
+        self.assertEqual(log(), ['install-tools --update', 'install-dotfiles ', 'setup-assistants ', 'setup-shell ',
                                  'update-packages --os'])
         self.update_log.unlink()
         self.dots('update', '--no-pull', 'appstore', 'os')
-        self.assertEqual(log(), ['install-dotfiles ', 'update-packages --only mas,os'])
+        self.assertEqual(log(), ['install-dotfiles ', 'setup-assistants ', 'update-packages --only mas,os'])
         self.update_log.unlink()
         self.dots('targets', 'default')
         (self.home / '.config/dotfiles/local/role').write_text('server\n')
         self.assertEqual(self.dots('targets').stdout, 'tools editor packages\n')
         self.dots('install')
         self.assertEqual(log(), [
-            'install-tools ', 'install-tools --editor', 'install-dotfiles ', 'setup-shell ',
+            'install-tools ', 'install-tools --editor', 'install-dotfiles ', 'setup-assistants ', 'setup-shell ',
             'setup-editor --parsers --spell'])
         self.update_log.unlink()
         # A failed step is reported, and the remaining steps still run.
@@ -250,7 +252,7 @@ exec ''' + shlex.quote(GIT) + ''' "$@"''')
         self.assertIn('Failed: editor', result.stderr)
         self.assertEqual(log(), [
             'install-tools --update', 'install-tools --editor --update', 'install-tools --agents --update',
-            'install-dotfiles ', 'setup-shell ', 'setup-editor --parsers --spell'])
+            'install-dotfiles ', 'setup-assistants ', 'setup-shell ', 'setup-editor --parsers --spell'])
         self.update_log.unlink()
         self.dots('adopt', '--check', 'editor', 'rg', code=1)  # the editor step still fails
         self.assertEqual(log(), ['install-tools --editor --update --check --adopt-all',
@@ -696,6 +698,34 @@ esac''')
         self.assertIn('list --formula tmux', log.read_text())
         self.assertIn('brew "tmux"', (self.repo / 'brew/cli.Brewfile').read_text())
         self.assertNotIn('global', log.read_text())
+
+    def test_claude_settings_merge_shared_host_and_private_layers(self):
+        self.install('--host', 'office')
+        self.mock('claude', 'exit 0')
+        claude = self.root / 'claude-config'
+        claude.mkdir()
+        native = claude / 'settings.json'
+        native.write_text(json.dumps({'model': 'sonnet', 'autoMode': {
+            'allow': ['Bash(make:*)', 'Bash(pixi run:*)'], 'environment': ['generated']}}))
+        (self.home / '.config/dotfiles/local/claude-settings.json').write_text('{"effortLevel": "high"}\n')
+        extra = {'CLAUDE_CONFIG_DIR': str(claude)}
+        self.run_command([str(self.repo / 'tools/setup-assistants')], extra=extra)
+        settings = json.loads(native.read_text())
+        self.assertEqual(settings['model'], 'opus')
+        self.assertEqual(settings['theme'], 'custom:ayu-light')
+        self.assertIs(settings['remoteControlAtStartup'], True)
+        self.assertEqual(settings['effortLevel'], 'high')
+        self.assertEqual(settings['autoMode']['environment'], ['generated'])
+        self.assertEqual(settings['autoMode']['allow'],
+                         ['Bash(make:*)', 'Bash(pixi run:*)', '$defaults', 'Bash(pixi install:*)'])
+        before = native.read_text()
+        again = self.run_command([str(self.repo / 'tools/setup-assistants')], extra=extra)
+        self.assertIn('reuse: claude-config', again.stdout)
+        self.assertEqual(before, native.read_text())
+        # Remote Control belongs to the office host layer only.
+        native.unlink()
+        self.run_command([str(self.repo / 'tools/setup-assistants')], extra=dict(extra, DOTFILES_HOST='marc3a'))
+        self.assertNotIn('remoteControlAtStartup', json.loads(native.read_text()))
 
     def test_linux_tmux_comes_from_the_system(self):
         # No standalone releases exist: reuse the site's tmux, never download one.

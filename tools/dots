@@ -209,6 +209,12 @@ package_args() {
         printf '%s\n' --only "$only"
     fi
 }
+# Shared agent themes/settings: offline, on every role, wherever an agent exists.
+setup_assistants() {
+    command -v claude >/dev/null 2>&1 || command -v codex >/dev/null 2>&1 || return 0
+    command -v python3 >/dev/null 2>&1 || { say 'assistants: skipped, python3 is missing.'; return 0; }
+    "$tools_dir/setup-assistants"
+}
 any_package_target() { has_target packages || has_target appstore || has_target os; }
 
 # Run the selected targets. $1 is update, install, or outdated.
@@ -234,6 +240,7 @@ run_targets() {
     }
     if [ "$mode" != outdated ]; then
         step links link
+        step assistants setup_assistants
         if has_target tools; then step completions "$tools_dir/setup-shell"; fi
         if has_target editor; then step editor:plugins "$tools_dir/setup-editor" --parsers --spell; fi
     fi

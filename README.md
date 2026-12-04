@@ -520,9 +520,10 @@ defaults. On macOS new panes open Fish, like Kitty; Linux keeps the login shell.
 The Ayu Light status line starts with the host name. Rename it, or add other
 private settings, in `dotfiles/local/tmux.conf`, e.g. `set -g @host office`.
 
-To steer such a session from the Claude desktop app, web, or phone as well, enable
-Remote Control in Claude Code's `/config` on that host (for all sessions) or run
-`/remote-control` in it. That setting stays in Claude's own configuration. A
+To steer such a session from the Claude desktop app, web, or phone as well, use
+Remote Control. It is on for all sessions on `office` through that host's
+tracked Claude settings (see [Colors](#colors) for the settings layers); elsewhere,
+run `/remote-control` (`/rc`) in a session. A
 session survives disconnects, not a reboot of the host: after one, `claude
 --continue` resumes the saved conversation.
 
@@ -595,22 +596,41 @@ the terminal palette comes from the workstation's terminal emulator over SSH.
 Reload Kitty with Ctrl+Shift+F5 and open a new shell to pick up all colors.
 Restart TUIs/editors after updating their configuration.
 
-Codex CLI and Claude Code are optional native tools in the `agents` target; the CLI core profile does not install them. After
-installing them, apply the tracked agent themes explicitly:
+Codex CLI and Claude Code are optional native tools in the `agents` target; the
+CLI core profile does not install them. On every role, `dots install` and
+`dots update` then apply the tracked agent themes and shared Claude Code
+settings wherever `claude` or `codex` is on PATH. To apply them alone:
 
 ```sh
-python3 ~/.config/tools/setup-assistants
+~/.config/tools/setup-assistants
 ```
 
-This workstation setup needs Python 3.11+ to validate TOML. It installs the custom
-Ayu Light theme into `$CODEX_HOME/themes/` (default `~/.codex/themes/`) and
-`~/.claude/themes/`, and changes only Codex's `tui.theme` and Claude's `theme`
-preferences. Existing configuration files are preserved and backed up under
-`~/.local/state/dotfiles/backups/assistants-*/`; credentials, hooks, permissions,
-models, and project trust settings are not imported into this repository.
-`CLAUDE_CONFIG_DIR` is respected when set. Running the command again reuses
-unchanged files. Codex's custom theme controls syntax highlighting; Kitty supplies
-its terminal background. See the [Codex theme documentation](https://learn.chatgpt.com/docs/cli-customization)
+It installs the custom Ayu Light theme into `$CODEX_HOME/themes/` (default
+`~/.codex/themes/`) and `~/.claude/themes/`, and sets Codex's `tui.theme`.
+Claude Code's `settings.json` is also written by Claude itself (`/config`,
+`/model`, permission prompts, generated auto-mode context), so it is merged
+rather than linked. These layers are applied in order:
+
+1. `dotfiles/assistants/claude-settings.json`: settings for every host (model,
+   theme, auto-mode allow rules).
+2. `dotfiles/hosts/<name>/claude-settings.json`: tracked host settings, e.g.
+   Remote Control for all sessions on `office` only.
+3. `dotfiles/local/claude-settings.json`: private, untracked settings.
+
+Objects merge recursively, lists gain the entries they lack (host-specific
+permission rules stay), and other values are replaced. Keys that no layer names,
+such as generated auto-mode environment notes, stay as Claude wrote them. A
+shared value changed with `/config` on one host is reset by the next update:
+change it in the tracked file for every host, or in a later layer for one.
+Removing an entry from a tracked list does not remove it from hosts that already
+have it. Credentials, hooks, and project trust settings are not imported into this
+repository. Existing files are backed up under
+`~/.local/state/dotfiles/backups/assistants-*/`, unchanged files are reused, and
+`CLAUDE_CONFIG_DIR` is respected when set. Claude settings need Python 3.6+;
+the Codex theme needs Python 3.11+ to validate TOML and is skipped with a message
+on older versions. Without Python the step is skipped. Codex's custom theme
+controls syntax highlighting; Kitty supplies its terminal background. See the
+[Codex theme documentation](https://learn.chatgpt.com/docs/cli-customization)
 and [Claude Code theme documentation](https://code.claude.com/docs/en/terminal-config#match-the-color-theme).
 
 ## Maintenance and verification
