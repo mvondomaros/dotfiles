@@ -1,7 +1,7 @@
 # Completions for dots, the single entry point of this checkout.
 set -l commands update outdated install link status role host targets adopt help
 set -l targets tools editor agents vscode zotero packages appstore os all
-set -l tools pixi lazygit rg fd atuin btop eza nvim starship ruff ty rsync shfmt shellcheck stylua tinymist typst tree-sitter websocat codex claude bash-language-server fish-lsp
+set -l tools pixi lazygit rg fd atuin btop eza nvim starship ruff ty rsync tmux shfmt shellcheck stylua tinymist typst tree-sitter websocat codex claude bash-language-server fish-lsp
 complete -c dots -f
 complete -c dots -n "not __fish_seen_subcommand_from $commands" -a update -d 'Pull, relink, update targets'
 complete -c dots -n "not __fish_seen_subcommand_from $commands" -a outdated -d 'List incoming commits and updates'

@@ -36,7 +36,7 @@ if [ "$adopt" = true ] && [ "$adopt_all" = false ] && [ "$#" -eq 0 ]; then
 fi
 requested=$*
 for tool in "$@"; do
-    case $tool in pixi|lazygit|rg|fd|atuin|btop|eza|nvim|starship|ruff|ty|rsync|shfmt|shellcheck|stylua|tinymist|typst|tree-sitter|websocat|codex|claude|bash-language-server|fish-lsp) ;; *) printf 'Unknown tool: %s\n' "$tool" >&2; exit 2 ;; esac
+    case $tool in pixi|lazygit|rg|fd|atuin|btop|eza|nvim|starship|ruff|ty|rsync|tmux|shfmt|shellcheck|stylua|tinymist|typst|tree-sitter|websocat|codex|claude|bash-language-server|fish-lsp) ;; *) printf 'Unknown tool: %s\n' "$tool" >&2; exit 2 ;; esac
 done
 # shellcheck source=/dev/null
 . "$repo_dir/tools/role.sh"
@@ -138,7 +138,7 @@ user_executable() {
     esac
 }
 version_of() {
-    "$1" --version 2>/dev/null | head -n 20 | grep -Eo '[0-9]+\.[0-9]+\.[0-9]+' | head -n 1
+    "$1" "${2:---version}" 2>/dev/null | head -n 20 | grep -Eo '[0-9]+\.[0-9]+\.[0-9]+' | head -n 1
 }
 newer_than_pin() {
     [ -n "$1" ] && [ -n "$2" ] || return 1
@@ -154,6 +154,9 @@ install_one() (
     working=false
     current=
     owner=missing
+    # tmux reports its version only with -V.
+    version_flag=--version
+    if [ "$tool" = tmux ]; then version_flag=-V; fi
     if [ -n "$active" ]; then
         owner=protected
         if [ -f "$dest/.dotfiles-managed" ] && [ "$active" -ef "$dest/bin/$tool" ]; then
@@ -161,9 +164,9 @@ install_one() (
         elif user_executable "$active"; then
             owner=user
         fi
-        if "$active" --version >/dev/null 2>&1; then
+        if "$active" "$version_flag" >/dev/null 2>&1; then
             working=true
-            current=$(version_of "$active")
+            current=$(version_of "$active" "$version_flag")
         fi
     fi
     release=$(awk -v tool="$tool" -v arch="$arch" '$1 == tool && $2 == arch { print $3, $4; exit }' "$repo_dir/tools/linux-releases.txt")
@@ -193,12 +196,13 @@ install_one() (
     elif [ "$owner" = user ]; then
         action=adopt
     fi
-    if [ "$tool" = rsync ]; then
+    # No standalone releases: Linux uses the OS or site installation.
+    if [ "$tool" = rsync ] || [ "$tool" = tmux ]; then
         target=system
         if [ "$working" = true ]; then
             action=reuse
         elif [ "$check" = false ]; then
-            printf 'rsync is required from the Linux OS or site modules.\n' >&2; exit 1
+            printf '%s is required from the Linux OS or site modules.\n' "$tool" >&2; exit 1
         fi
     fi
     if [ "$action" = adopt ] && { [ -e "$bin_dir/$tool" ] || [ -L "$bin_dir/$tool" ]; } && ! user_executable "$bin_dir/$tool"; then

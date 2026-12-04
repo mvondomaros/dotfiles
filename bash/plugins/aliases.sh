@@ -84,6 +84,28 @@ fi
 alias timestamp='date "+%Y-%m-%d %H:%M:%S"'
 alias datestamp='date "+%Y-%m-%d"'
 
+# Persistent sessions: `tm` attaches to (or creates) tmux session "main"
+# locally, `tm HOST [SESSION]` does the same on an SSH host. The remote side
+# runs under sh, finds Homebrew/user tools without a login shell, and falls
+# back to a common TERM when the host lacks the local terminal's terminfo.
+tm() {
+    local session=${2:-main}
+    case $session in
+        *[!A-Za-z0-9_.-]*|'') printf 'Usage: tm [HOST [SESSION]]\n' >&2; return 2 ;;
+    esac
+    if [ "$#" -gt 2 ]; then printf 'Usage: tm [HOST [SESSION]]\n' >&2; return 2; fi
+    if [ "$#" -eq 0 ]; then
+        if [ -n "${TMUX:-}" ]; then
+            tmux has-session -t "=$session" 2>/dev/null || tmux new-session -d -s "$session"
+            tmux switch-client -t "=$session"
+        else
+            tmux new-session -A -s "$session"
+        fi
+        return
+    fi
+    ssh -t "$1" "sh -c 'PATH=/opt/homebrew/bin:/usr/local/bin:\$HOME/.local/bin:\$PATH; infocmp \"\$TERM\" >/dev/null 2>&1 || TERM=xterm-256color; export PATH TERM; exec tmux new-session -A -s $session'"
+}
+
 # Abbreviations
 alias lg='lazygit'
 

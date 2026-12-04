@@ -93,7 +93,7 @@ if [ "$vscode_only" = true ]; then
     exit 0
 fi
 mkdir -p "$config_home" "$config_home/dotfiles/local"
-for entry in bash atuin btop eza fzf lazygit nvim pixi sjobs starship.toml vimrc vim-colors; do
+for entry in bash atuin btop eza fzf lazygit nvim pixi sjobs starship.toml tmux vimrc vim-colors; do
     link_file "$repo_dir/$entry" "$config_home/$entry"
 done
 link_git_config

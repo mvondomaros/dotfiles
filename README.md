@@ -128,7 +128,7 @@ dots install tools
 
 On macOS, install [Homebrew](https://brew.sh) first. The command applies
 `brew/cli.Brewfile`: Pixi, Ruff, ty, lazygit, ripgrep, rsync, fd, Atuin, eza, Neovim, Starship,
-Git, Fish, fzf, Kitty, and terminal fonts. Existing packages are not upgraded by
+tmux, Git, Fish, fzf, Kitty, and terminal fonts. Existing packages are not upgraded by
 default. Kitty launches Fish; changing the account's login shell is unnecessary.
 
 Ruff and ty come from the included `brew/python.Brewfile` on workstations;
@@ -182,8 +182,9 @@ Update pins/checksums deliberately rather than downloading a moving `latest` URL
 Local tool directories are appended to the site's PATH rather than replacing
 its toolchain. No global library paths are added. An older runnable Neovim is
 kept and uses the basic editor configuration if the full setup is unsupported.
-Linux uses rsync from the OS or site modules; dotfiles do not build a separate
-rsync toolchain on clusters.
+Linux uses rsync and tmux from the OS or site modules; dotfiles do not build a
+separate toolchain for them on clusters. Neither is part of the Linux CLI core:
+`dots install tmux` only confirms that a working site tmux exists.
 
 The `tools` target is scoped to this tool set:
 
@@ -482,6 +483,48 @@ them in `~/.config/dotfiles/local/ssh/*.conf`, which the shared file includes fi
 and enable `ForwardAgent` only for hosts that need it. The include path is fixed
 at `~/.config` because SSH does not read `XDG_CONFIG_HOME`. An existing
 `~/.ssh/config` is kept unless `--backup` is supplied.
+
+### tmux and remote agents
+
+`tmux/tmux.conf` keeps long-running terminal programs, Claude Code and Codex
+especially, alive on a remote machine while the laptop sleeps, roams, or shuts
+down. Attach from any interactive Bash or Fish shell:
+
+```sh
+tm                 # local session "main" (switches to it from inside tmux)
+tm office          # session "main" on an SSH host, created on first use
+tm office paper    # another named session on that host
+```
+
+The remote side runs under `sh`, independent of the host's login shell. It adds
+Homebrew and `~/.local/bin` to PATH and falls back to `TERM=xterm-256color` when
+the host lacks Kitty's terminfo. The prefix is Ctrl+Space; Ctrl+B is Claude
+Code's background shortcut and Ctrl+A is start-of-line. Press the prefix twice
+to reach a tmux nested inside another, for example `tm office` from a local tmux.
+
+| Key (after prefix) | Action |
+| --- | --- |
+| `\|` / `-` / `c` | Split side by side / stacked / new window, in the current directory |
+| `h` `j` `k` `l` | Select pane, like Neovim's Ctrl+h/j/k/l |
+| `H` `J` `K` `L` | Resize pane (repeatable) |
+| `d` / `s` | Detach / choose session |
+| `[` then `v`, `y` | Copy mode with vi keys; `y` copies to the local clipboard |
+| `r` | Reload the configuration |
+
+The configuration enables what Claude Code needs inside tmux: extended keys
+(Shift+Enter), OSC 52 clipboard over SSH, passthrough for notifications, focus
+events, and a short escape time. Newer options are set quietly, so an older site
+tmux still loads the file. tmux reads `$XDG_CONFIG_HOME/tmux/tmux.conf` from
+version 3.1; older cluster versions, which read only `~/.tmux.conf`, keep their
+defaults. On macOS new panes open Fish, like Kitty; Linux keeps the login shell.
+The Ayu Light status line starts with the host name. Rename it, or add other
+private settings, in `dotfiles/local/tmux.conf`, e.g. `set -g @host office`.
+
+To steer such a session from the Claude desktop app, web, or phone as well, enable
+Remote Control in Claude Code's `/config` on that host (for all sessions) or run
+`/remote-control` in it. That setting stays in Claude's own configuration. A
+session survives disconnects, not a reboot of the host: after one, `claude
+--continue` resumes the saved conversation.
 
 `sjobs/config.toml` lists the cluster path prefixes that `sjobs` (0.7 or later)
 shortens. The Slurm host is not in that file, because the cluster reads the same

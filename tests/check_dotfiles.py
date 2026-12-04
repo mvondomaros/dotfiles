@@ -32,7 +32,7 @@ class DotfilesTests(unittest.TestCase):
         self.home.mkdir()
         self.repo = self.root / 'checkout'
         self.repo.mkdir()
-        for name in ['bash', 'fish', 'nvim', 'tools', 'dotfiles', 'git', 'atuin', 'btop', 'eza', 'fzf', 'lazygit', 'pixi', 'kitty', 'ideavim', 'sjobs', 'ssh', 'brew', 'vim-colors', 'vscode']:
+        for name in ['bash', 'fish', 'nvim', 'tools', 'dotfiles', 'git', 'atuin', 'btop', 'eza', 'fzf', 'lazygit', 'pixi', 'kitty', 'ideavim', 'sjobs', 'ssh', 'brew', 'tmux', 'vim-colors', 'vscode']:
             shutil.copytree(REPO / name, self.repo / name, ignore=shutil.ignore_patterns('local', '__pycache__'))
         for name in ['starship.toml', 'vimrc', '.gitignore']:
             shutil.copy2(REPO / name, self.repo / name)
@@ -360,6 +360,7 @@ exec ''' + shlex.quote(GIT) + ''' "$@"''')
         self.install('--host', 'marc3a')
         self.assertEqual(before, os.readlink(str(self.home / '.bashrc')))
         self.assertEqual((self.home / '.config/btop').resolve(), self.repo / 'btop')
+        self.assertEqual((self.home / '.config/tmux').resolve(), self.repo / 'tmux')
         self.assertEqual((self.home / '.config/dotfiles/local/host').read_text(), 'marc3a\n')
         self.assertFalse((self.repo / 'dotfiles/local').exists())
 
@@ -691,7 +692,22 @@ esac''')
         self.assertIn('upgrade --formula ripgrep', log.read_text())
         self.run_command([str(self.repo / 'tools/install-tools'), 'btop'], extra=extra)
         self.assertIn('list --formula btop', log.read_text())
+        self.run_command([str(self.repo / 'tools/install-tools'), 'tmux'], extra=extra)
+        self.assertIn('list --formula tmux', log.read_text())
+        self.assertIn('brew "tmux"', (self.repo / 'brew/cli.Brewfile').read_text())
         self.assertNotIn('global', log.read_text())
+
+    def test_linux_tmux_comes_from_the_system(self):
+        # No standalone releases exist: reuse the site's tmux, never download one.
+        self.mock('curl', 'echo UNEXPECTED_DOWNLOAD >&2; exit 9')
+        missing = self.run_command([str(self.repo / 'tools/install-tools'), 'tmux'], code=1)
+        self.assertIn('tmux is required from the Linux OS or site modules.', missing.stderr)
+        self.mock('tmux', 'test "$1" = -V && echo "tmux 3.3a"')
+        reused = self.run_command([str(self.repo / 'tools/install-tools'), 'tmux'])
+        self.assertIn('reuse: tmux (' + str(self.bin / 'tmux') + ')', reused.stdout)
+        check = self.run_command([str(self.repo / 'tools/install-tools'), '--check', 'tmux'])
+        self.assertRegex(check.stdout, r'tmux +\S+ +system +\S+ +reuse')
+        self.assertNotIn('UNEXPECTED_DOWNLOAD', missing.stderr + reused.stderr + check.stderr)
 
     def test_editor_profile_is_explicit_and_scoped(self):
         result = self.run_command([str(self.repo / 'tools/install-tools'), '--editor', '--check'])

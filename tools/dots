@@ -15,7 +15,7 @@ targets_file=$local_dir/targets
 all_targets='tools editor agents vscode zotero packages'
 known_targets="$all_targets appstore os"
 # Keep in sync with the tool names install-tools accepts.
-known_tools='pixi lazygit rg fd atuin btop eza nvim starship ruff ty rsync shfmt shellcheck stylua tinymist typst tree-sitter websocat codex claude bash-language-server fish-lsp'
+known_tools='pixi lazygit rg fd atuin btop eza nvim starship ruff ty rsync tmux shfmt shellcheck stylua tinymist typst tree-sitter websocat codex claude bash-language-server fish-lsp'
 
 usage() {
     cat <<HELP

@@ -24,6 +24,7 @@
 !/sjobs/
 !/ssh/
 !/starship.toml
+!/tmux/
 !/tools/
 !/vim-colors/
 !/vimrc
