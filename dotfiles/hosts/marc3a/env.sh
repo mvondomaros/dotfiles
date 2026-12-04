@@ -6,3 +6,6 @@ if [ -z "${http_proxy:-}${https_proxy:-}${HTTP_PROXY:-}${HTTPS_PROXY:-}${all_pro
     # shellcheck source=/dev/null
     . "/etc/profile.d/proxy.sh"
 fi
+
+# New files: readable by the group, closed to everyone else (docs/new-users.md).
+umask 027
