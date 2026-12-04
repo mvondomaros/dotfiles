@@ -1,3 +1,4 @@
 {
-  "remoteControlAtStartup": true
+  "remoteControlAtStartup": true,
+  "preferredNotifChannel": "terminal_bell"
 }

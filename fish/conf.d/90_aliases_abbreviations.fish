@@ -143,7 +143,21 @@ if status is-interactive
             end
             return
         end
-        ssh -t $argv[1] "sh -c '$remote exec tmux new-session -A -s $session'"
+        # Reattach when the connection drops (ssh exits 255), e.g. after the laptop
+        # sleeps. A first attempt that fails quickly is an error, not a drop. The
+        # attach uses its own connection, never a stale shared one.
+        set -l connected false
+        while true
+            set -l started (date +%s)
+            ssh -t -o ControlPath=none $argv[1] "sh -c '$remote exec tmux new-session -A -s $session'"
+            set -l code $status
+            test (math (date +%s) - $started) -ge 10; and set connected true
+            if test $code -ne 255; or test $connected = false
+                return $code
+            end
+            printf '\ntm: connection to %s lost; reconnecting in 3 s (Ctrl+C stops)\n' $argv[1] >&2
+            sleep 3
+        end
     end
 
     # Abbreviations.

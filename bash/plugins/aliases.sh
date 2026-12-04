@@ -123,8 +123,20 @@ tm() {
         fi
         return
     fi
-    # shellcheck disable=SC2029  # $remote is meant to expand here
-    ssh -t "$1" "sh -c '$remote exec tmux new-session -A -s $session'"
+    # Reattach when the connection drops (ssh exits 255), e.g. after the laptop
+    # sleeps. A first attempt that fails quickly is an error, not a drop. The
+    # attach uses its own connection, never a stale shared one.
+    local connected=false started code
+    while :; do
+        started=$SECONDS
+        # shellcheck disable=SC2029  # $remote is meant to expand here
+        ssh -t -o ControlPath=none "$1" "sh -c '$remote exec tmux new-session -A -s $session'"
+        code=$?
+        [ $((SECONDS - started)) -lt 10 ] || connected=true
+        if [ "$code" -ne 255 ] || [ "$connected" = false ]; then return "$code"; fi
+        printf '\ntm: connection to %s lost; reconnecting in 3 s (Ctrl+C stops)\n' "$1" >&2
+        sleep 3
+    done
 }
 
 # Abbreviations

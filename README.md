@@ -502,8 +502,23 @@ tm                 # the same picker for local sessions
 
 tmux titles the Kitty tab `host:session`. Closing a session's last window
 detaches (tmux's default) and returns the tab to its shell, rather than switching
-it to another project's session that may already have a tab of its own. After a
-laptop restart, open a tab per project again with `tm office` and pick.
+it to another project's session that may already have a tab of its own. On
+macOS, Cmd+Shift+O opens a new Kitty tab running `tm office`; that tab closes
+when you detach. After a laptop restart, open a tab per project again that way.
+
+When the connection drops, e.g. while the laptop sleeps, `tm` reconnects to the
+same session every 3 seconds until the host is reachable again; Ctrl+C stops it.
+Only a lost connection (ssh exit status 255) after at least 10 seconds of use
+counts as a drop, so a mistyped host or a failed login still ends with an error.
+The attach uses its own SSH connection rather than the shared one from
+`ControlMaster`, which may be stale after sleep; SSH keepalives detect the drop
+within about 45 seconds.
+
+Claude Code on `office` notifies with a terminal bell
+(`preferredNotifChannel: terminal_bell` in that host's Claude settings), because
+tmux passes bells through reliably but not Kitty's own notification sequences.
+tmux forwards the bell from any window, and Kitty marks the tab with 🔔 and
+bounces the Dock icon when the tab is not focused; the audio bell stays off.
 
 The remote side runs under `sh`, independent of the host's login shell. It adds
 Homebrew and `~/.local/bin` to PATH and falls back to `TERM=xterm-256color` when
