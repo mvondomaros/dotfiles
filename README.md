@@ -489,6 +489,14 @@ some sites. Every `dots link` (also part of `install` and `update`) therefore
 removes group/other write from `ssh/config` and `dotfiles/local/ssh/*.conf`,
 keeping stricter modes. After a plain `git pull`, run `dots link`.
 
+VS Code Remote-SSH starts the remote login shell (`ssh -T HOST`) and types its
+setup into it one line at a time, leaving input open. Fish, the login shell on
+`office`, runs piped input only once it ends, so VS Code timed out. The shared
+config therefore gives connections from Remote-SSH, recognised by the
+`VSCODE_SSH_ASKPASS_HANDLE` variable it sets, `RemoteCommand sh`, and the
+tracked VS Code settings enable `remote.SSH.enableRemoteCommand` so that it is
+used. Other SSH sessions keep the login shell, and jumps (`ssh -W`) ignore it.
+
 ### tmux and remote agents
 
 `tmux/tmux.conf` keeps long-running terminal programs, Claude Code and Codex

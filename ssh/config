@@ -14,3 +14,11 @@ Host *
     ControlMaster auto
     ControlPath ~/.ssh/cm-%C
     ControlPersist 12h
+
+# VS Code Remote-SSH types its setup into the login shell one line at a time,
+# with input left open. Fish (office's login shell) runs piped input only once
+# it ends, so VS Code times out. Its connections carry this variable; give them
+# sh instead. Needs "remote.SSH.enableRemoteCommand": true in VS Code; jumps
+# (ssh -W) ignore RemoteCommand.
+Match exec "printenv VSCODE_SSH_ASKPASS_HANDLE >/dev/null"
+    RemoteCommand sh
