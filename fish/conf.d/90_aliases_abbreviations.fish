@@ -99,15 +99,39 @@ if status is-interactive
     alias timestamp 'date "+%Y-%m-%d %H:%M:%S"'
     alias datestamp 'date "+%Y-%m-%d"'
 
-    # Persistent sessions: `tm` attaches to (or creates) tmux session "main"
-    # locally, `tm HOST [SESSION]` does the same on an SSH host. The remote side
-    # runs under sh, finds Homebrew/user tools without a login shell, and falls
-    # back to a common TERM when the host lacks the local terminal's terminfo.
+    # Persistent sessions, one Kitty tab per project: `tm HOST SESSION` attaches
+    # to (or creates) that tmux session on an SSH host; without SESSION, fzf
+    # picks an existing one or takes a new name. Without HOST, it works locally.
+    # The remote side runs under sh, finds Homebrew/user tools without a login
+    # shell, and falls back to a common TERM when the host lacks its terminfo.
     function tm --description 'Attach to a persistent tmux session, locally or on an SSH host'
-        set -l session main
-        set -q argv[2]; and set session $argv[2]
-        if not string match -qr '^[A-Za-z0-9_.-]+$' -- $session; or set -q argv[3]
+        if set -q argv[3]
             printf 'Usage: tm [HOST [SESSION]]\n' >&2
+            return 2
+        end
+        set -l remote 'PATH=/opt/homebrew/bin:/usr/local/bin:$HOME/.local/bin:$PATH; infocmp "$TERM" >/dev/null 2>&1 || TERM=xterm-256color; export PATH TERM;'
+        set -l session $argv[2]
+        if not set -q argv[2]
+            if not type -q fzf
+                printf 'tm: name a session (fzf is needed to pick one)\n' >&2
+                return 2
+            end
+            set -l existing
+            set -l place local
+            if set -q argv[1]
+                set place $argv[1]
+                set existing (ssh $argv[1] "sh -c '$remote tmux list-sessions -F \"#{session_name}\" 2>/dev/null'")
+            else
+                set existing (tmux list-sessions -F '#{session_name}' 2>/dev/null)
+            end
+            set -l picked (begin; set -q existing[1]; and printf '%s\n' $existing; end | \
+                fzf --print-query --height=40% --reverse --prompt="$place session> " \
+                --header='Enter attaches; a new name creates a session')
+            test $status -le 1; or return 130
+            set session $picked[-1]
+        end
+        if not string match -qr '^[A-Za-z0-9_.-]+$' -- "$session"
+            printf 'tm: session names use letters, digits, _, . and -\n' >&2
             return 2
         end
         if not set -q argv[1]
@@ -119,7 +143,7 @@ if status is-interactive
             end
             return
         end
-        ssh -t $argv[1] "sh -c 'PATH=/opt/homebrew/bin:/usr/local/bin:\$HOME/.local/bin:\$PATH; infocmp \"\$TERM\" >/dev/null 2>&1 || TERM=xterm-256color; export PATH TERM; exec tmux new-session -A -s $session'"
+        ssh -t $argv[1] "sh -c '$remote exec tmux new-session -A -s $session'"
     end
 
     # Abbreviations.

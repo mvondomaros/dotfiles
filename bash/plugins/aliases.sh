@@ -84,16 +84,36 @@ fi
 alias timestamp='date "+%Y-%m-%d %H:%M:%S"'
 alias datestamp='date "+%Y-%m-%d"'
 
-# Persistent sessions: `tm` attaches to (or creates) tmux session "main"
-# locally, `tm HOST [SESSION]` does the same on an SSH host. The remote side
-# runs under sh, finds Homebrew/user tools without a login shell, and falls
-# back to a common TERM when the host lacks the local terminal's terminfo.
+# Persistent sessions, one Kitty tab per project: `tm HOST SESSION` attaches
+# to (or creates) that tmux session on an SSH host; without SESSION, fzf picks
+# an existing one or takes a new name. Without HOST, it works locally. The
+# remote side runs under sh, finds Homebrew/user tools without a login shell,
+# and falls back to a common TERM when the host lacks its terminfo.
 tm() {
-    local session=${2:-main}
-    case $session in
-        *[!A-Za-z0-9_.-]*|'') printf 'Usage: tm [HOST [SESSION]]\n' >&2; return 2 ;;
-    esac
+    local remote session existing picked place=${1:-local}
     if [ "$#" -gt 2 ]; then printf 'Usage: tm [HOST [SESSION]]\n' >&2; return 2; fi
+    # shellcheck disable=SC2016  # expanded on the remote host
+    remote='PATH=/opt/homebrew/bin:/usr/local/bin:$HOME/.local/bin:$PATH; infocmp "$TERM" >/dev/null 2>&1 || TERM=xterm-256color; export PATH TERM;'
+    session=${2:-}
+    if [ "$#" -lt 2 ]; then
+        if ! command -v fzf >/dev/null 2>&1; then
+            printf 'tm: name a session (fzf is needed to pick one)\n' >&2; return 2
+        fi
+        if [ "$#" -eq 1 ]; then
+            # shellcheck disable=SC2029  # $remote is meant to expand here
+            existing=$(ssh "$1" "sh -c '$remote tmux list-sessions -F \"#{session_name}\" 2>/dev/null'")
+        else
+            existing=$(tmux list-sessions -F '#{session_name}' 2>/dev/null)
+        fi
+        picked=$(if [ -n "$existing" ]; then printf '%s\n' "$existing"; fi |
+            fzf --print-query --height=40% --reverse --prompt="$place session> " \
+                --header='Enter attaches; a new name creates a session')
+        [ "$?" -le 1 ] || return 130
+        session=$(printf '%s\n' "$picked" | tail -n 1)
+    fi
+    case $session in
+        *[!A-Za-z0-9_.-]*|'') printf 'tm: session names use letters, digits, _, . and -\n' >&2; return 2 ;;
+    esac
     if [ "$#" -eq 0 ]; then
         if [ -n "${TMUX:-}" ]; then
             tmux has-session -t "=$session" 2>/dev/null || tmux new-session -d -s "$session"
@@ -103,7 +123,8 @@ tm() {
         fi
         return
     fi
-    ssh -t "$1" "sh -c 'PATH=/opt/homebrew/bin:/usr/local/bin:\$HOME/.local/bin:\$PATH; infocmp \"\$TERM\" >/dev/null 2>&1 || TERM=xterm-256color; export PATH TERM; exec tmux new-session -A -s $session'"
+    # shellcheck disable=SC2029  # $remote is meant to expand here
+    ssh -t "$1" "sh -c '$remote exec tmux new-session -A -s $session'"
 }
 
 # Abbreviations

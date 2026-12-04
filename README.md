@@ -488,13 +488,22 @@ at `~/.config` because SSH does not read `XDG_CONFIG_HOME`. An existing
 
 `tmux/tmux.conf` keeps long-running terminal programs, Claude Code and Codex
 especially, alive on a remote machine while the laptop sleeps, roams, or shuts
-down. Attach from any interactive Bash or Fish shell:
+down. Each layer has one job: Kitty tabs are the session list, one tab per
+`host:project` tmux session; tmux windows inside a session hold its tasks
+(`claude`, `nvim`, a shell); Neovim splits hold files. Avoid Kitty splits, which
+duplicate tmux panes and do not survive a disconnect. Attach from any
+interactive Bash or Fish shell:
 
 ```sh
-tm                 # local session "main" (switches to it from inside tmux)
-tm office          # session "main" on an SSH host, created on first use
-tm office paper    # another named session on that host
+tm office flavines # session "flavines" on an SSH host, created on first use
+tm office          # pick one of office's sessions with fzf, or type a new name
+tm                 # the same picker for local sessions
 ```
+
+tmux titles the Kitty tab `host:session`. Closing a session's last window
+detaches (tmux's default) and returns the tab to its shell, rather than switching
+it to another project's session that may already have a tab of its own. After a
+laptop restart, open a tab per project again with `tm office` and pick.
 
 The remote side runs under `sh`, independent of the host's login shell. It adds
 Homebrew and `~/.local/bin` to PATH and falls back to `TERM=xterm-256color` when
@@ -517,8 +526,10 @@ events, and a short escape time. Newer options are set quietly, so an older site
 tmux still loads the file. tmux reads `$XDG_CONFIG_HOME/tmux/tmux.conf` from
 version 3.1; older cluster versions, which read only `~/.tmux.conf`, keep their
 defaults. On macOS new panes open Fish, like Kitty; Linux keeps the login shell.
-The Ayu Light status line starts with the host name. Rename it, or add other
-private settings, in `dotfiles/local/tmux.conf`, e.g. `set -g @host office`.
+The Ayu Light status line and the tab title start with the host: the selected
+`dots host` layer (e.g. `office`), otherwise the machine's host name. Rename it,
+or add other private settings, in `dotfiles/local/tmux.conf`, e.g.
+`set -g @host laptop`.
 
 To steer such a session from the Claude desktop app, web, or phone as well, use
 Remote Control. It is on for all sessions on `office` through that host's
