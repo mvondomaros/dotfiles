@@ -1,0 +1,69 @@
+#!/usr/bin/env python3
+"""SSH ProxyCommand that tunnels through an HTTP proxy with CONNECT.
+
+Usage in ssh_config:  ProxyCommand ~/.config/tools/http-connect %h %p
+
+The proxy comes from $https_proxy (or HTTPS_PROXY, http_proxy, HTTP_PROXY), for
+hosts without direct internet access but with a site HTTP proxy. Needs only the
+Python 3.6+ standard library, since such hosts often lack socat or nc.
+"""
+import os
+import select
+import socket
+import sys
+from urllib.parse import urlsplit
+
+
+def write_all(fd, data):
+    while data:
+        data = data[os.write(fd, data):]
+
+
+def main():
+    if len(sys.argv) != 3:
+        sys.exit("usage: http-connect HOST PORT")
+    host, port = sys.argv[1], sys.argv[2]
+    proxy = next((os.environ[v] for v in
+                  ("https_proxy", "HTTPS_PROXY", "http_proxy", "HTTP_PROXY")
+                  if os.environ.get(v)), None)
+    if not proxy:
+        sys.exit("http-connect: no https_proxy/http_proxy set")
+    url = urlsplit(proxy if "://" in proxy else "http://" + proxy)
+
+    sock = socket.create_connection((url.hostname, url.port or 3128), timeout=15)
+    sock.sendall("CONNECT {0}:{1} HTTP/1.1\r\nHost: {0}:{1}\r\n\r\n"
+                 .format(host, port).encode())
+    reply = b""
+    while b"\r\n\r\n" not in reply:
+        chunk = sock.recv(4096)
+        if not chunk:
+            sys.exit("http-connect: proxy closed the connection")
+        reply += chunk
+    head, rest = reply.split(b"\r\n\r\n", 1)
+    status = head.split(b"\r\n", 1)[0].decode(errors="replace")
+    if status.split()[1:2] != ["200"]:
+        sys.exit("http-connect: proxy refused: " + status)
+    sock.settimeout(None)
+
+    stdin, stdout = sys.stdin.fileno(), sys.stdout.fileno()
+    if rest:
+        write_all(stdout, rest)
+    sources = [stdin, sock]
+    while True:
+        for src in select.select(sources, [], [])[0]:
+            if src is sock:
+                data = sock.recv(65536)
+                if not data:
+                    return
+                write_all(stdout, data)
+            else:
+                data = os.read(stdin, 65536)
+                if data:
+                    sock.sendall(data)
+                else:
+                    sock.shutdown(socket.SHUT_WR)
+                    sources = [sock]
+
+
+if __name__ == "__main__":
+    main()

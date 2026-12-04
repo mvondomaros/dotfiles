@@ -105,7 +105,17 @@ On Linux, the interactive platform hook makes the site's module command availabl
 when an initialization file is present; it does not purge or load modules.
 The `marc3a` host hook reads the site's `/etc/profile.d/proxy.sh` when no proxy
 was inherited, so HTTPS tools also work in noninteractive SSH commands. Private
-environment overrides still run afterward.
+environment overrides still run afterward. The proxy allows CONNECT only to port
+443, so SSH to GitHub uses `ssh.github.com:443` with `tools/http-connect`, a
+standard-library Python ProxyCommand that tunnels through `$https_proxy`:
+
+```sshconfig
+Host github.com
+    HostName ssh.github.com
+    Port 443
+    HostKeyAlias github.com
+    ProxyCommand ~/.config/tools/http-connect %h %p
+```
 Scientific environments belong in a project session or job script, for example:
 
 ```sh
