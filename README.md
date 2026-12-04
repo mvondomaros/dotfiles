@@ -482,7 +482,12 @@ forwarding is off by default, even where a system-wide SSH config enables it. Ho
 them in `~/.config/dotfiles/local/ssh/*.conf`, which the shared file includes first,
 and enable `ForwardAgent` only for hosts that need it. The include path is fixed
 at `~/.config` because SSH does not read `XDG_CONFIG_HOME`. An existing
-`~/.ssh/config` is kept unless `--backup` is supplied.
+`~/.ssh/config` is kept unless `--backup` is supplied. OpenSSH ignores a config
+that others can write, and Git does not track those permission bits: a pull
+that changes `ssh/config` rewrites it with the current umask, which is `002` on
+some sites. Every `dots link` (also part of `install` and `update`) therefore
+removes group/other write from `ssh/config` and `dotfiles/local/ssh/*.conf`,
+keeping stricter modes. After a plain `git pull`, run `dots link`.
 
 ### tmux and remote agents
 

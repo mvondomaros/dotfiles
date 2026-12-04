@@ -512,6 +512,20 @@ esac''')
         self.assertIn('Include ~/.config/dotfiles/local/ssh/*.conf', shared)
         self.assertRegex(shared, r'(?m)^\s*ForwardAgent no$')
         self.assertNotRegex(shared, r'(?m)^\s*ForwardAgent yes')
+        # A pull under umask 002 leaves the files group-writable, which OpenSSH
+        # rejects; relinking drops group/other write and keeps stricter modes.
+        source = self.repo / 'ssh/config'
+        source.chmod(0o664)
+        loose = private / 'cluster.conf'
+        loose.write_text('Host example\n')
+        loose.chmod(0o666)
+        strict = private / 'strict.conf'
+        strict.write_text('Host strict\n')
+        strict.chmod(0o600)
+        self.install()
+        self.assertEqual(source.stat().st_mode & 0o777, 0o644)
+        self.assertEqual(loose.stat().st_mode & 0o777, 0o644)
+        self.assertEqual(strict.stat().st_mode & 0o777, 0o600)
 
     def test_zotero_setup_installs_lock_links_commands_and_registers_once(self):
         claude_log = self.root / 'claude.log'

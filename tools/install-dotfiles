@@ -86,6 +86,12 @@ link_ssh_config() {
     mkdir -p "$config_home/dotfiles/local/ssh"
     chmod 700 "$config_home/dotfiles/local/ssh"
     link_file "$repo_dir/ssh/config" "$HOME/.ssh/config"
+    # OpenSSH ignores a config others can write. Git does not track these
+    # bits: a pull rewrites the file with the current umask (002 on some
+    # sites), so drop group/other write on every link. Stricter modes stay.
+    for ssh_config in "$repo_dir/ssh/config" "$config_home"/dotfiles/local/ssh/*.conf; do
+        if [ -f "$ssh_config" ] && [ ! -L "$ssh_config" ]; then chmod go-w "$ssh_config"; fi
+    done
 }
 if [ "$vscode_only" = true ]; then
     dotfiles_read_role >/dev/null
