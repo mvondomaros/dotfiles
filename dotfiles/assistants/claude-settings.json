@@ -7,5 +7,16 @@
       "Bash(pixi install:*)",
       "Bash(pixi run:*)"
     ]
+  },
+  "permissions": {
+    "allow": [
+      "Bash(logseq --version)",
+      "Bash(logseq server list:*)",
+      "Bash(logseq sync status:*)",
+      "Bash(logseq list:*)",
+      "Bash(logseq show:*)",
+      "Bash(logseq search:*)",
+      "Bash(logseq query:*)"
+    ]
   }
 }
