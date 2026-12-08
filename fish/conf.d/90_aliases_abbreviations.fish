@@ -101,7 +101,8 @@ if status is-interactive
 
     # Persistent sessions, one Kitty tab per project: `tm HOST SESSION` attaches
     # to (or creates) that tmux session on an SSH host; without SESSION, fzf
-    # picks an existing one or takes a new name. Without HOST, it works locally.
+    # picks an existing one or takes a new name. Without HOST, or when HOST is
+    # this machine's own host layer (DOTFILES_HOST), it works locally.
     # The remote side runs under sh, finds Homebrew/user tools without a login
     # shell, and falls back to a common TERM when the host lacks its terminfo.
     function tm --description 'Attach to a persistent tmux session, locally or on an SSH host'
@@ -110,6 +111,10 @@ if status is-interactive
             return 2
         end
         set -l remote 'PATH=/opt/homebrew/bin:/usr/local/bin:$HOME/.local/bin:$PATH; infocmp "$TERM" >/dev/null 2>&1 || TERM=xterm-256color; export PATH TERM;'
+        set -l host $argv[1]
+        if test "$host" = "$DOTFILES_HOST"; and test "$host" != default
+            set host
+        end
         set -l session $argv[2]
         if not set -q argv[2]
             if not type -q fzf
@@ -118,9 +123,9 @@ if status is-interactive
             end
             set -l existing
             set -l place local
-            if set -q argv[1]
-                set place $argv[1]
-                set existing (ssh $argv[1] "sh -c '$remote tmux list-sessions -F \"#{session_name}\" 2>/dev/null'")
+            if test -n "$host"
+                set place $host
+                set existing (ssh $host "sh -c '$remote tmux list-sessions -F \"#{session_name}\" 2>/dev/null'")
             else
                 set existing (tmux list-sessions -F '#{session_name}' 2>/dev/null)
             end
@@ -134,7 +139,7 @@ if status is-interactive
             printf 'tm: session names use letters, digits, _, . and -\n' >&2
             return 2
         end
-        if not set -q argv[1]
+        if test -z "$host"
             if set -q TMUX
                 tmux has-session -t "=$session" 2>/dev/null; or tmux new-session -d -s $session
                 tmux switch-client -t "=$session"
@@ -149,13 +154,13 @@ if status is-interactive
         set -l connected false
         while true
             set -l started (date +%s)
-            ssh -t -o ControlPath=none $argv[1] "sh -c '$remote exec tmux new-session -A -s $session'"
+            ssh -t -o ControlPath=none $host "sh -c '$remote exec tmux new-session -A -s $session'"
             set -l code $status
             test (math (date +%s) - $started) -ge 10; and set connected true
             if test $code -ne 255; or test $connected = false
                 return $code
             end
-            printf '\ntm: connection to %s lost; reconnecting in 3 s (Ctrl+C stops)\n' $argv[1] >&2
+            printf '\ntm: connection to %s lost; reconnecting in 3 s (Ctrl+C stops)\n' $host >&2
             sleep 3
         end
     end

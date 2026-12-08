@@ -523,11 +523,15 @@ tm office          # pick one of office's sessions with fzf, or type a new name
 tm                 # the same picker for local sessions
 ```
 
+A HOST that names this machine's own host layer (`DOTFILES_HOST`) is local, so
+`tm office` on office itself attaches without SSH.
+
 tmux titles the Kitty tab `host:session`. Closing a session's last window
 detaches (tmux's default) and returns the tab to its shell, rather than switching
 it to another project's session that may already have a tab of its own. On
 macOS, Cmd+Shift+O opens a new Kitty tab running `tm office`; that tab closes
-when you detach. After a laptop restart, open a tab per project again that way.
+when you detach; on office itself it lists the local sessions. After a laptop
+restart, open a tab per project again that way.
 
 When the connection drops, e.g. while the laptop sleeps, `tm` reconnects to the
 same session every 3 seconds until the host is reachable again; Ctrl+C stops it.

@@ -86,12 +86,14 @@ alias datestamp='date "+%Y-%m-%d"'
 
 # Persistent sessions, one Kitty tab per project: `tm HOST SESSION` attaches
 # to (or creates) that tmux session on an SSH host; without SESSION, fzf picks
-# an existing one or takes a new name. Without HOST, it works locally. The
-# remote side runs under sh, finds Homebrew/user tools without a login shell,
+# an existing one or takes a new name. Without HOST, or when HOST is this
+# machine's own host layer (DOTFILES_HOST), it works locally. The remote side runs under sh, finds Homebrew/user tools without a login shell,
 # and falls back to a common TERM when the host lacks its terminfo.
 tm() {
-    local remote session existing picked place=${1:-local}
+    local remote session existing picked host=${1:-} place
     if [ "$#" -gt 2 ]; then printf 'Usage: tm [HOST [SESSION]]\n' >&2; return 2; fi
+    if [ "$host" = "${DOTFILES_HOST:-}" ] && [ "$host" != default ]; then host=; fi
+    place=${host:-local}
     # shellcheck disable=SC2016  # expanded on the remote host
     remote='PATH=/opt/homebrew/bin:/usr/local/bin:$HOME/.local/bin:$PATH; infocmp "$TERM" >/dev/null 2>&1 || TERM=xterm-256color; export PATH TERM;'
     session=${2:-}
@@ -99,9 +101,9 @@ tm() {
         if ! command -v fzf >/dev/null 2>&1; then
             printf 'tm: name a session (fzf is needed to pick one)\n' >&2; return 2
         fi
-        if [ "$#" -eq 1 ]; then
+        if [ -n "$host" ]; then
             # shellcheck disable=SC2029  # $remote is meant to expand here
-            existing=$(ssh "$1" "sh -c '$remote tmux list-sessions -F \"#{session_name}\" 2>/dev/null'")
+            existing=$(ssh "$host" "sh -c '$remote tmux list-sessions -F \"#{session_name}\" 2>/dev/null'")
         else
             existing=$(tmux list-sessions -F '#{session_name}' 2>/dev/null)
         fi
@@ -114,7 +116,7 @@ tm() {
     case $session in
         *[!A-Za-z0-9_.-]*|'') printf 'tm: session names use letters, digits, _, . and -\n' >&2; return 2 ;;
     esac
-    if [ "$#" -eq 0 ]; then
+    if [ -z "$host" ]; then
         if [ -n "${TMUX:-}" ]; then
             tmux has-session -t "=$session" 2>/dev/null || tmux new-session -d -s "$session"
             tmux switch-client -t "=$session"
@@ -130,11 +132,11 @@ tm() {
     while :; do
         started=$SECONDS
         # shellcheck disable=SC2029  # $remote is meant to expand here
-        ssh -t -o ControlPath=none "$1" "sh -c '$remote exec tmux new-session -A -s $session'"
+        ssh -t -o ControlPath=none "$host" "sh -c '$remote exec tmux new-session -A -s $session'"
         code=$?
         [ $((SECONDS - started)) -lt 10 ] || connected=true
         if [ "$code" -ne 255 ] || [ "$connected" = false ]; then return "$code"; fi
-        printf '\ntm: connection to %s lost; reconnecting in 3 s (Ctrl+C stops)\n' "$1" >&2
+        printf '\ntm: connection to %s lost; reconnecting in 3 s (Ctrl+C stops)\n' "$host" >&2
         sleep 3
     done
 }
