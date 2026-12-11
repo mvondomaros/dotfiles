@@ -33,5 +33,5 @@
     "pr": "",
     "sessionUrl": false
   },
-  "preferredNotifChannel": "kitty"
+  "preferredNotifChannel": "terminal_bell"
 }
