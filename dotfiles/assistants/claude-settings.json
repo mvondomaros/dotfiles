@@ -5,7 +5,16 @@
     "allow": [
       "$defaults",
       "Bash(pixi install:*)",
-      "Bash(pixi run:*)"
+      "Bash(pixi run:*)",
+      "Read-only commands, and `$HOME/.local/bin/dots update`, run over `ssh` on the user's own hosts office, marc3a and anny are allowed. Slurm job submission and other changes on those hosts are not covered by this rule."
+    ],
+    "environment": [
+      "**Primary use of Claude Code**: scientific software development (numerical Python, simulations and analysis) and the user's dotfiles",
+      "**Trusted repos**: git checkouts and worktrees under ~/Projects, plus the dotfiles repo at ~/.config (its remote is the user's own GitHub repository)",
+      "**Trusted hosts**: the user's own machines: this laptop, `office` (an always-on Mac) and `anny`, plus the MaRC3a cluster login node `marc3a` (cluster nodes hnode* share its home directory)",
+      "**Package management**: pixi, which is used routinely in projects; Homebrew on macOS",
+      "**Secrets**: none are stored in the repos; treat credentials, tokens and personal data as sensitive and never send them to outside services",
+      "**Public paste and gist services**: outside the trust boundary"
     ]
   },
   "permissions": {
@@ -23,5 +32,6 @@
     "commit": "",
     "pr": "",
     "sessionUrl": false
-  }
+  },
+  "preferredNotifChannel": "kitty"
 }
