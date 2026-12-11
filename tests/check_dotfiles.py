@@ -729,9 +729,11 @@ esac''')
         self.assertEqual(settings['theme'], 'custom:ayu-light')
         self.assertIs(settings['remoteControlAtStartup'], True)
         self.assertEqual(settings['effortLevel'], 'high')
-        self.assertEqual(settings['autoMode']['environment'], ['generated'])
-        self.assertEqual(settings['autoMode']['allow'],
+        shared = json.loads((self.repo / 'dotfiles/assistants/claude-settings.json').read_text())['autoMode']
+        self.assertEqual(settings['autoMode']['environment'], ['generated'] + shared['environment'])
+        self.assertEqual(settings['autoMode']['allow'][:4],
                          ['Bash(make:*)', 'Bash(pixi run:*)', '$defaults', 'Bash(pixi install:*)'])
+        self.assertEqual(settings['autoMode']['allow'][4:], shared['allow'][3:])
         before = native.read_text()
         again = self.run_command([str(self.repo / 'tools/setup-assistants')], extra=extra)
         self.assertIn('reuse: claude-config', again.stdout)
