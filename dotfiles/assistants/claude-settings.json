@@ -18,5 +18,10 @@
       "Bash(logseq search:*)",
       "Bash(logseq query:*)"
     ]
+  },
+  "attribution": {
+    "commit": "",
+    "pr": "",
+    "sessionUrl": false
   }
 }
