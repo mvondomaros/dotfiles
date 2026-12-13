@@ -15,7 +15,7 @@ brew "vivid"
 brew "wget"
 brew "yt-dlp"
 cask "acorn"
-cask "adguard"
+cask "adguard", pin: true
 cask "adobe-acrobat-reader"
 cask "anytype"
 cask "avogadro"

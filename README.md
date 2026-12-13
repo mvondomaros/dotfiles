@@ -147,6 +147,9 @@ on workstations and eight on servers.
 `brew/workstation.Brewfile` holds optional desktop/scientific applications; the
 legacy `brew/brewfile` combines CLI, editor, and workstation dependencies when a
 full workstation is wanted.
+AdGuard is pinned there: it updates itself, and a Homebrew reinstall of its pkg
+runs the cask's uninstall step, which deletes AdGuard's HTTPS-filtering CA and
+helper state and leaves the app needing a reset.
 Vim and alternative browsers are not installed by these manifests. The small
 Vim configuration remains available for the OS-provided fallback editor.
 Tailscale is an optional desktop cask in the workstation manifest, never a core
