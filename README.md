@@ -87,7 +87,10 @@ package manager used to provision the native Tree-sitter generator.
 `dotfiles/local/host`. Selection is explicit, not based on a compute node's
 hostname: every node sharing a cluster home uses the same profile. Without a
 selection, shared/platform settings still work. `DOTFILES_HOST` can override
-selection for a shell session. Names contain only letters, digits, `_`, and `-`.
+selection for a shell session. On macOS, linking also installs the selected
+host layer's `launchd/*.plist` as LaunchAgents. office uses this for its own
+SSH agent on `~/.ssh/agent.sock`, holding a passphrase-less key: tmux sessions
+and the agents in them outlive the SSH login and any agent it forwarded. Names contain only letters, digits, `_`, and `-`.
 
 Examples of private files:
 

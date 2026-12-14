@@ -1194,5 +1194,28 @@ qa!
         self.assertEqual(result.stdout.strip(), 'platform:host:private')
         self.assertEqual(result.stderr, '')
 
+    def test_host_launch_agents_copied_and_reloaded_on_macos(self):
+        self.mock('uname', 'echo Darwin')
+        log = self.root / 'launchctl.log'
+        self.mock('launchctl', 'printf "%s\\n" "$*" >> "' + str(log) + '"')
+        self.install('--host', 'office')
+        source = self.repo / 'dotfiles/hosts/office/launchd/dotfiles.ssh-agent.plist'
+        installed = self.home / 'Library/LaunchAgents/dotfiles.ssh-agent.plist'
+        self.assertFalse(installed.is_symlink())
+        self.assertEqual(installed.read_text(), source.read_text())
+        self.assertIn('bootstrap gui/', log.read_text())
+        # Unchanged plists are left alone; changed ones are replaced and reloaded.
+        log.unlink()
+        self.install()
+        self.assertFalse(log.exists())
+        source.write_text(source.read_text() + '\n')
+        self.install()
+        self.assertEqual(installed.read_text(), source.read_text())
+        self.assertIn('bootout gui/', log.read_text())
+        # Other hosts install none.
+        self.install('--host', 'marc3a')
+        self.assertEqual(sorted(p.name for p in (self.home / 'Library/LaunchAgents').iterdir()),
+                         ['dotfiles.ssh-agent.plist'])
+
 if __name__ == '__main__':
     unittest.main(verbosity=2)

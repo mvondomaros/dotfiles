@@ -93,6 +93,31 @@ link_ssh_config() {
         if [ -f "$ssh_config" ] && [ ! -L "$ssh_config" ]; then chmod go-w "$ssh_config"; fi
     done
 }
+install_launch_agents() {
+    # The host layer's launchd/*.plist become the user's LaunchAgents. They are
+    # copied, not linked: launchd wants real files there. Changed ones reload.
+    [ "$(uname -s)" = Darwin ] || return 0
+    [ -r "$config_home/dotfiles/local/host" ] || return 0
+    IFS= read -r selected_host < "$config_home/dotfiles/local/host" || :
+    [ -n "${selected_host:-}" ] || return 0
+    for plist in "$repo_dir/dotfiles/hosts/$selected_host"/launchd/*.plist; do
+        [ -f "$plist" ] || continue
+        dst=$HOME/Library/LaunchAgents/$(basename "$plist")
+        label=$(basename "$plist" .plist)
+        if cmp -s "$plist" "$dst"; then
+            printf 'ok: %s\n' "$dst"
+            continue
+        fi
+        mkdir -p "$HOME/Library/LaunchAgents"
+        launchctl bootout "gui/$(id -u)/$label" 2>/dev/null || :
+        cp "$plist" "$dst"
+        if launchctl bootstrap "gui/$(id -u)" "$dst" 2>/dev/null; then
+            printf 'launchd: %s\n' "$dst"
+        else
+            printf 'skip: %s copied; launchd loads it at next login\n' "$dst" >&2
+        fi
+    done
+}
 if [ "$vscode_only" = true ]; then
     dotfiles_read_role >/dev/null
     link_vscode_config
@@ -129,6 +154,7 @@ fi
 dotfiles_read_role >/dev/null
 link_vscode_config
 link_ssh_config
+install_launch_agents
 # The only command this checkout puts on PATH; the rest of tools/ is internal.
 link_file "$repo_dir/tools/dots" "$HOME/.local/bin/dots"
 mkdir -p "${XDG_STATE_HOME:-$HOME/.local/state}/vim/undo"
