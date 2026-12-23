@@ -158,6 +158,12 @@ Vim configuration remains available for the OS-provided fallback editor.
 Tailscale is an optional desktop cask in the workstation manifest, never a core
 or cluster dependency. Keep a single Tailscale distribution on a desktop: an
 existing App Store installation should not be supplemented with the cask.
+DNS on the desktops comes from Tailscale, not from AdGuard: the tailnet's DNS
+settings override local DNS with a filtering global nameserver and route the
+site domain to the site's resolvers by split DNS, flagged for use with an exit
+node. None of that is managed here. AdGuard only filters in the browser, so its
+DNS protection must stay off on a new machine; when on, it intercepts lookups
+ahead of Tailscale. Filtering applies only while Tailscale is connected.
 
 On Linux, the installer:
 
