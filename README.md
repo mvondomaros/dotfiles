@@ -153,8 +153,11 @@ full workstation is wanted.
 AdGuard is pinned there: it updates itself, and a Homebrew reinstall of its pkg
 runs the cask's uninstall step, which deletes AdGuard's HTTPS-filtering CA and
 helper state and leaves the app needing a reset.
-Vim and alternative browsers are not installed by these manifests. The small
-Vim configuration remains available for the OS-provided fallback editor.
+Vim is not installed by these manifests. The small Vim configuration remains
+available for the OS-provided fallback editor.
+Google Chrome, the main browser, is a workstation cask; its settings live in the
+signed-in profile and are not managed here. Its "Use secure DNS" setting must
+stay on the OS default so that lookups keep going through Tailscale.
 Tailscale is an optional desktop cask in the workstation manifest, never a core
 or cluster dependency. Keep a single Tailscale distribution on a desktop: an
 existing App Store installation should not be supplemented with the cask.
